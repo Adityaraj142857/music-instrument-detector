@@ -113,6 +113,7 @@ You need audio from three sources:
 | NSynth (Google Magenta) | ~22 GB | [magenta.tensorflow.org/datasets/nsynth](https://magenta.tensorflow.org/datasets/nsynth) |
 | IRMAS | 1.8 GB | [zenodo.org/record/1290750](https://zenodo.org/record/1290750) |
 | Freesound (Indian instruments) | ~500 MB | Manual — see below |
+| Complete Dataset Used | ~5 GB | https://drive.google.com/file/d/1-C7d_tQndccQSoyRp16EOhZuH2MlJe33/view?usp=share_link |
 
 **For Indian instruments (tabla, sitar, bansuri, dhol)** — these are not in western datasets. Download from [freesound.org](https://freesound.org):
 - Search: `"tabla solo isolated"`, `"sitar solo clean"`, `"bansuri flute solo"`, `"dhol drum isolated"`

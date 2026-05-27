@@ -1,0 +1,973 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Instrument Detector</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;600&family=DM+Sans:wght@300;400;500&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg:       #080810;
+    --surface:  #0f0f1a;
+    --card:     #14142000;
+    --border:   rgba(240,165,0,0.15);
+    --gold:     #f0a500;
+    --gold-dim: #a87200;
+    --cream:    #e8dcc8;
+    --muted:    #6b6880;
+    --text:     #d4cfc7;
+    --danger:   #e05a5a;
+    --font-display: 'Cormorant Garamond', serif;
+    --font-body:    'DM Sans', sans-serif;
+    --font-mono:    'Space Mono', monospace;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-body);
+    font-size: 15px;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Grain overlay */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 999;
+    opacity: 0.6;
+  }
+
+  /* Ambient glow */
+  body::after {
+    content: '';
+    position: fixed;
+    top: -30vh;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 80vw;
+    height: 60vh;
+    background: radial-gradient(ellipse, rgba(240,165,0,0.04) 0%, transparent 70%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .wrap {
+    max-width: 860px;
+    margin: 0 auto;
+    padding: 0 24px;
+    position: relative;
+    z-index: 1;
+  }
+
+  /* Header */
+  header {
+    padding: 52px 0 40px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 52px;
+  }
+
+  .header-inner {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 24px;
+  }
+
+  .logo-mark {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+
+  .logo-icon {
+    width: 42px;
+    height: 42px;
+    border: 1px solid var(--gold-dim);
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .logo-icon svg { color: var(--gold); }
+
+  h1 {
+    font-family: var(--font-display);
+    font-size: 28px;
+    font-weight: 600;
+    color: var(--cream);
+    letter-spacing: 0.01em;
+    line-height: 1;
+  }
+
+  .tagline {
+    font-size: 12px;
+    color: var(--muted);
+    font-family: var(--font-mono);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  /* Drop zone */
+  .dropzone {
+    border: 1px dashed rgba(240,165,0,0.3);
+    border-radius: 16px;
+    padding: 56px 40px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.25s ease;
+    background: rgba(240,165,0,0.02);
+    position: relative;
+    overflow: hidden;
+  }
+
+  .dropzone::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(ellipse at 50% 0%, rgba(240,165,0,0.05), transparent 70%);
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+
+  .dropzone:hover::before,
+  .dropzone.drag-over::before { opacity: 1; }
+
+  .dropzone:hover,
+  .dropzone.drag-over {
+    border-color: rgba(240,165,0,0.6);
+    background: rgba(240,165,0,0.04);
+  }
+
+  .drop-icon {
+    width: 52px;
+    height: 52px;
+    margin: 0 auto 20px;
+    border: 1px solid var(--border);
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--gold);
+    transition: transform 0.3s ease;
+  }
+
+  .dropzone:hover .drop-icon { transform: translateY(-3px); }
+
+  .drop-title {
+    font-family: var(--font-display);
+    font-size: 22px;
+    color: var(--cream);
+    margin-bottom: 8px;
+  }
+
+  .drop-sub {
+    font-size: 13px;
+    color: var(--muted);
+    margin-bottom: 24px;
+  }
+
+  .btn-upload {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--gold);
+    color: #080810;
+    border: none;
+    padding: 10px 22px;
+    border-radius: 8px;
+    font-family: var(--font-body);
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .btn-upload:hover { background: #ffc030; transform: translateY(-1px); }
+
+  .formats {
+    margin-top: 16px;
+    font-size: 11px;
+    color: var(--muted);
+    font-family: var(--font-mono);
+    letter-spacing: 0.06em;
+  }
+
+  input[type="file"] { display: none; }
+
+  /* Processing state */
+  #processing { display: none; }
+
+  .process-card {
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 48px 40px;
+    text-align: center;
+    background: rgba(240,165,0,0.02);
+  }
+
+  .spinner {
+    width: 44px;
+    height: 44px;
+    border: 2px solid rgba(240,165,0,0.15);
+    border-top-color: var(--gold);
+    border-radius: 50%;
+    margin: 0 auto 24px;
+    animation: spin 0.9s linear infinite;
+  }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .process-title {
+    font-family: var(--font-display);
+    font-size: 22px;
+    color: var(--cream);
+    margin-bottom: 10px;
+  }
+
+  .process-steps {
+    list-style: none;
+    margin-top: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    text-align: left;
+    max-width: 300px;
+    margin-inline: auto;
+  }
+
+  .step {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 13px;
+    color: var(--muted);
+    transition: color 0.3s;
+    font-family: var(--font-mono);
+  }
+
+  .step.active { color: var(--gold); }
+  .step.done { color: #5a9e6a; }
+
+  .step-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+    flex-shrink: 0;
+  }
+
+  /* Results */
+  #results { display: none; }
+
+  .results-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 32px;
+  }
+
+  .results-title {
+    font-family: var(--font-display);
+    font-size: 26px;
+    color: var(--cream);
+  }
+
+  .song-name {
+    font-size: 12px;
+    color: var(--muted);
+    font-family: var(--font-mono);
+    margin-top: 4px;
+  }
+
+  .btn-reset {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    padding: 8px 16px;
+    border-radius: 8px;
+    font-size: 13px;
+    cursor: pointer;
+    font-family: var(--font-body);
+    transition: all 0.2s;
+  }
+
+  .btn-reset:hover { border-color: var(--gold-dim); color: var(--gold); }
+
+  /* Stem sections */
+  .stem-section {
+    margin-bottom: 28px;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    overflow: hidden;
+    animation: fadeUp 0.4s ease both;
+  }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(16px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  .stem-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 20px;
+    background: rgba(255,255,255,0.02);
+    border-bottom: 1px solid var(--border);
+    cursor: pointer;
+    user-select: none;
+  }
+
+  .stem-label {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .stem-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .stem-name {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--cream);
+  }
+
+  .stem-top {
+    font-size: 13px;
+    color: var(--muted);
+  }
+
+  .chevron {
+    color: var(--muted);
+    transition: transform 0.3s;
+    font-size: 12px;
+  }
+
+  .stem-section.open .chevron { transform: rotate(180deg); }
+
+  .stem-body { display: none; padding: 20px; }
+  .stem-section.open .stem-body { display: block; }
+
+  /* Summary bars */
+  .instrument-row {
+    display: grid;
+    grid-template-columns: 120px 1fr 52px;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 12px;
+  }
+
+  .inst-name {
+    font-size: 13px;
+    color: var(--text);
+    text-transform: capitalize;
+  }
+
+  .bar-track {
+    height: 6px;
+    background: rgba(255,255,255,0.05);
+    border-radius: 3px;
+    overflow: hidden;
+  }
+
+  .bar-fill {
+    height: 100%;
+    border-radius: 3px;
+    background: var(--gold);
+    width: 0%;
+    transition: width 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .inst-pct {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--gold);
+    text-align: right;
+  }
+
+  /* Timeline */
+  .timeline-label {
+    font-size: 11px;
+    color: var(--muted);
+    font-family: var(--font-mono);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    margin: 20px 0 10px;
+  }
+
+  .timeline-scroll {
+    overflow-x: auto;
+    padding-bottom: 6px;
+  }
+
+  .timeline-track {
+    display: flex;
+    gap: 2px;
+    min-width: max-content;
+  }
+
+  .timeline-frame {
+    position: relative;
+    width: 18px;
+    height: 36px;
+    border-radius: 3px;
+    flex-shrink: 0;
+    cursor: pointer;
+    transition: transform 0.15s;
+  }
+
+  .timeline-frame:hover { transform: scaleY(1.15); }
+
+  .frame-tooltip {
+    display: none;
+    position: absolute;
+    bottom: calc(100% + 6px);
+    left: 50%;
+    transform: translateX(-50%);
+    background: #1a1a2a;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px 10px;
+    font-size: 11px;
+    font-family: var(--font-mono);
+    white-space: nowrap;
+    z-index: 10;
+    color: var(--cream);
+    pointer-events: none;
+  }
+
+  .timeline-frame:hover .frame-tooltip { display: block; }
+
+  .time-axis {
+    display: flex;
+    margin-top: 6px;
+    font-size: 10px;
+    font-family: var(--font-mono);
+    color: var(--muted);
+    min-width: max-content;
+    gap: 2px;
+  }
+
+  .time-tick {
+    width: 18px;
+    text-align: center;
+    flex-shrink: 0;
+  }
+
+  /* Vocals note */
+  .vocals-note {
+    padding: 14px 20px;
+    font-size: 13px;
+    color: var(--muted);
+    font-style: italic;
+  }
+
+  /* Error */
+  #error-msg {
+    display: none;
+    border: 1px solid rgba(224,90,90,0.3);
+    background: rgba(224,90,90,0.05);
+    border-radius: 10px;
+    padding: 16px 20px;
+    color: #e08080;
+    font-size: 14px;
+    margin-top: 16px;
+  }
+
+  /* Footer */
+  footer {
+    border-top: 1px solid var(--border);
+    margin-top: 64px;
+    padding: 24px 0 32px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 12px;
+    color: var(--muted);
+    font-family: var(--font-mono);
+  }
+
+  /* Stem colors */
+  .dot-drums   { background: #e07040; }
+  .dot-bass    { background: #4080e0; }
+  .dot-other   { background: #60c080; }
+  .dot-vocals  { background: #9060e0; }
+
+  .fill-drums  { background: #e07040; }
+  .fill-bass   { background: #4080e0; }
+  .fill-other  { background: #60c080; }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { height: 4px; }
+  ::-webkit-scrollbar-track { background: rgba(255,255,255,0.03); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  /* Unified piano-roll timeline */
+  .piano-row {
+    display: grid;
+    grid-template-columns: 110px 1fr;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 5px;
+  }
+  .piano-label {
+    font-size: 12px;
+    color: var(--text);
+    text-transform: capitalize;
+    text-align: right;
+    font-family: var(--font-mono);
+  }
+  .piano-track { display: flex; gap: 2px; overflow-x: auto; }
+  .piano-block {
+    height: 20px;
+    width: 18px;
+    border-radius: 3px;
+    flex-shrink: 0;
+    position: relative;
+    cursor: pointer;
+  }
+  .piano-block .frame-tooltip { bottom: calc(100% + 6px); font-size: 10px; }
+  .piano-block:hover .frame-tooltip { display: block; }
+  .piano-axis {
+    display: grid;
+    grid-template-columns: 110px 1fr;
+    gap: 10px;
+    margin-top: 6px;
+  }
+  .piano-ticks { display: flex; gap: 2px; }
+  .piano-tick {
+    width: 18px;
+    font-size: 10px;
+    font-family: var(--font-mono);
+    color: var(--muted);
+    text-align: center;
+    flex-shrink: 0;
+  }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+
+  <header>
+    <div class="header-inner">
+      <div class="logo-mark">
+        <div class="logo-icon">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+            <path d="M9 18V5l12-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zm12-2a3 3 0 1 1-6 0 3 3 0 0 1 6 0z"/>
+          </svg>
+        </div>
+        <div>
+          <h1>Instrument Detector</h1>
+          <div class="tagline">Only for High Quality Audio</div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Upload section -->
+  <section id="upload-section">
+    <div class="dropzone" id="dropzone">
+      <div class="drop-icon">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/>
+        </svg>
+      </div>
+      <div class="drop-title">Drop your song here</div>
+      <div class="drop-sub">or click to browse your files</div>
+      <button type="button" class="btn-upload" id="choose-file-btn">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/>
+        </svg>
+        Choose File
+      </button>
+      <div class="formats">mp3 · wav · flac · ogg · m4a</div>
+      <div style="font-size:11px;color:#6b5a3a;margin-top:6px">
+        ⚠ Low bitrate MP3 (&lt;192kbps) may produce false instrument detections
+      </div>
+    </div>
+    <div id="error-msg"></div>
+    <input type="file" id="file-input" accept=".mp3,.wav,.flac,.ogg,.m4a">
+  </section>
+
+  <!-- Processing section -->
+  <section id="processing">
+    <div class="process-card">
+      <div class="spinner"></div>
+      <div class="process-title">Analysing your song</div>
+      <div style="font-size:13px;color:var(--muted)">Demucs separation takes 2–5 minutes on CPU</div>
+      <ul class="process-steps">
+        <li class="step active" id="step-1"><span class="step-dot"></span>Separating stems with Demucs</li>
+        <li class="step" id="step-2"><span class="step-dot"></span>Extracting audio features</li>
+        <li class="step" id="step-3"><span class="step-dot"></span>Running classifier</li>
+        <li class="step" id="step-4"><span class="step-dot"></span>Building timeline</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- Results section -->
+  <section id="results">
+    <div class="results-header">
+      <div>
+        <div class="results-title">Detected Instruments</div>
+        <div class="song-name" id="song-name-display"></div>
+      </div>
+      <button class="btn-reset" onclick="reset()">← Analyse another</button>
+    </div>
+    <div id="stems-container"></div>
+    <div id="unified-timeline" style="display:none;margin-top:28px">
+      <div style="font-family:var(--font-mono);font-size:11px;color:var(--muted);letter-spacing:0.08em;text-transform:uppercase;margin-bottom:14px">
+        Unified Instrument Timeline
+      </div>
+      <div id="unified-inner"></div>
+    </div>
+  </section>
+
+  <footer>
+    <span>instrument-detector · local</span>
+    <span id="footer-time"></span>
+  </footer>
+
+</div>
+
+<script>
+  const STEM_COLORS = {
+    drums:  { dot: 'dot-drums',  fill: 'fill-drums',  hex: '#e07040' },
+    bass:   { dot: 'dot-bass',   fill: 'fill-bass',   hex: '#4080e0' },
+    other:  { dot: 'dot-other',  fill: 'fill-other',  hex: '#60c080' },
+    vocals: { dot: 'dot-vocals', fill: '',             hex: '#9060e0' },
+  };
+
+  const INSTRUMENT_COLORS = {
+    guitar: '#e07840', sitar: '#e0c040', piano: '#60a0e0', bass: '#4060e0',
+    strings: '#a060e0', tabla: '#e06080', dhol: '#e04060', flute: '#40c0a0',
+    bansuri: '#40e0c0', brass: '#e09040', trumpet: '#e08030', clarinet: '#80c060',
+    saxophone: '#c08040', drums: '#e05050', default: '#888888',
+  };
+
+  const dropzone   = document.getElementById('dropzone');
+  const fileInput  = document.getElementById('file-input');
+  const chooseBtn  = document.getElementById('choose-file-btn');
+  const uploadSec  = document.getElementById('upload-section');
+  const processSec = document.getElementById('processing');
+  const resultsSec = document.getElementById('results');
+  const errorMsg   = document.getElementById('error-msg');
+
+  chooseBtn.addEventListener('click', e => {
+    e.stopPropagation();
+    fileInput.click();
+  });
+
+  dropzone.addEventListener('dragover', e => { e.preventDefault(); dropzone.classList.add('drag-over'); });
+  dropzone.addEventListener('dragleave', () => dropzone.classList.remove('drag-over'));
+  dropzone.addEventListener('drop', e => {
+    e.preventDefault();
+    dropzone.classList.remove('drag-over');
+    const f = e.dataTransfer.files[0];
+    if (f) handleFile(f);
+  });
+  dropzone.addEventListener('click', e => {
+    if (e.target.closest('#choose-file-btn')) return;
+    fileInput.click();
+  });
+  fileInput.addEventListener('change', () => {
+    if (fileInput.files[0]) handleFile(fileInput.files[0]);
+  });
+
+  function handleFile(file) {
+    errorMsg.style.display = 'none';
+    showProcessing(file.name);
+    analyzeFile(file);
+  }
+
+  // Fake step progression while waiting for server
+  let stepTimer;
+  function showProcessing(name) {
+    uploadSec.style.display = 'none';
+    processSec.style.display = 'block';
+    resultsSec.style.display = 'none';
+
+    const steps = ['step-1','step-2','step-3','step-4'];
+    steps.forEach(s => {
+      document.getElementById(s).className = 'step';
+    });
+    document.getElementById('step-1').classList.add('active');
+
+    let cur = 0;
+    stepTimer = setInterval(() => {
+      if (cur < steps.length - 1) {
+        document.getElementById(steps[cur]).classList.remove('active');
+        document.getElementById(steps[cur]).classList.add('done');
+        cur++;
+        document.getElementById(steps[cur]).classList.add('active');
+      }
+    }, 25000); // steps advance every 25s
+  }
+
+  function stopStepTimer() {
+    clearInterval(stepTimer);
+    ['step-1','step-2','step-3','step-4'].forEach(s => {
+      const el = document.getElementById(s);
+      el.classList.remove('active');
+      el.classList.add('done');
+    });
+  }
+
+  async function analyzeFile(file) {
+    const start = Date.now();
+    const fd = new FormData();
+    fd.append('file', file);
+
+    try {
+      const res = await fetch('/analyze', { method: 'POST', body: fd });
+      const data = await res.json();
+
+      stopStepTimer();
+
+      if (!res.ok || data.error) {
+        showError(data.error || 'Server error');
+        return;
+      }
+
+      const elapsed = ((Date.now() - start) / 1000).toFixed(1);
+      document.getElementById('footer-time').textContent = `Analysed in ${elapsed}s`;
+      renderResults(data, file.name);
+
+    } catch (err) {
+      stopStepTimer();
+      showError('Could not reach server. Is Flask running on port 5000?');
+    }
+  }
+
+  function showError(msg) {
+    processSec.style.display = 'none';
+    uploadSec.style.display = 'block';
+    errorMsg.style.display = 'block';
+    errorMsg.textContent = '⚠ ' + msg;
+  }
+
+  function reset() {
+    resultsSec.style.display = 'none';
+    uploadSec.style.display = 'block';
+    processSec.style.display = 'none';
+    errorMsg.style.display = 'none';
+    fileInput.value = '';
+    document.getElementById('unified-timeline').style.display = 'none';
+    document.getElementById('unified-inner').innerHTML = '';
+  }
+
+  function getInstrumentColor(name) {
+    return INSTRUMENT_COLORS[name?.toLowerCase()] || INSTRUMENT_COLORS.default;
+  }
+
+  function formatTime(seconds) {
+    const m = Math.floor(seconds / 60);
+    const s = Math.floor(seconds % 60);
+    return `${m}:${String(s).padStart(2, '0')}`;
+  }
+
+  function toggleStem(section) {
+    section.classList.toggle('open');
+  }
+
+  function renderSummaryBars(summary, fillClass) {
+    if (!summary.length) {
+      return '<div style="color:var(--muted);font-size:13px">No instruments detected in this stem.</div>';
+    }
+    return summary.map(item => `
+      <div class="instrument-row">
+        <div class="inst-name">${item.instrument}</div>
+        <div class="bar-track">
+          <div class="bar-fill ${fillClass}" data-pct="${item.presence_pct}" style="width:0%"></div>
+        </div>
+        <div class="inst-pct">${item.presence_pct}%</div>
+      </div>
+    `).join('');
+  }
+
+  function renderTimeline(timeline) {
+    const frames = timeline.map(frame => {
+      const top = frame.instruments?.[0];
+      if (!top) {
+        return `<div class="timeline-frame" style="background:#222;opacity:0.3">
+          <div class="frame-tooltip">${formatTime(frame.start)} · silent</div></div>`;
+      }
+      const color = getInstrumentColor(top.instrument);
+      const opacity = (0.3 + (top.confidence / 100) * 0.7).toFixed(2);
+      return `<div class="timeline-frame" style="background:${color};opacity:${opacity}">
+        <div class="frame-tooltip">${formatTime(frame.start)} · ${top.instrument} ${top.confidence}%</div>
+      </div>`;
+    }).join('');
+
+    const ticks = timeline.map((frame, i) =>
+      `<div class="time-tick">${i % 10 === 0 ? formatTime(frame.start) : ''}</div>`
+    ).join('');
+
+    return `
+      <div class="timeline-label" style="margin-top:20px">Stem timeline</div>
+      <div class="timeline-scroll">
+        <div class="timeline-track">${frames}</div>
+        <div class="time-axis">${ticks}</div>
+      </div>`;
+  }
+
+  function renderUnifiedTimeline(results) {
+    const wrapper = document.getElementById('unified-timeline');
+    const inner = document.getElementById('unified-inner');
+    inner.innerHTML = '';
+    wrapper.style.display = 'none';
+
+    const timeMap = new Map();
+
+    Object.entries(results).forEach(([stemName, stemData]) => {
+      if (stemName === 'vocals') return;
+      (stemData.timeline || []).forEach(frame => {
+        const key = frame.start;
+        if (!timeMap.has(key)) timeMap.set(key, new Map());
+        (frame.instruments || []).forEach(({ instrument, confidence }) => {
+          const existing = timeMap.get(key).get(instrument) || 0;
+          if (confidence > existing) timeMap.get(key).set(instrument, confidence);
+        });
+      });
+    });
+
+    if (timeMap.size === 0) return;
+
+    const times = Array.from(timeMap.keys()).sort((a, b) => a - b);
+    const instrumentSet = new Set();
+    timeMap.forEach(frameMap => {
+      frameMap.forEach((conf, inst) => { if (conf >= 5) instrumentSet.add(inst); });
+    });
+
+    const instruments = Array.from(instrumentSet).sort((a, b) => {
+      const sumA = times.reduce((s, t) => s + (timeMap.get(t).get(a) || 0), 0);
+      const sumB = times.reduce((s, t) => s + (timeMap.get(t).get(b) || 0), 0);
+      return sumB - sumA;
+    });
+
+    if (instruments.length === 0) return;
+
+    instruments.forEach(instrument => {
+      const color = getInstrumentColor(instrument);
+      const blocks = times.map(t => {
+        const conf = timeMap.get(t).get(instrument) || 0;
+        if (conf < 5) {
+          return `<div class="piano-block" style="background:rgba(255,255,255,0.04)">
+            <div class="frame-tooltip">${formatTime(t)} · —</div>
+          </div>`;
+        }
+        const opacity = (0.25 + (conf / 100) * 0.75).toFixed(2);
+        return `<div class="piano-block" style="background:${color};opacity:${opacity}">
+          <div class="frame-tooltip">${formatTime(t)} · ${instrument} ${conf.toFixed(0)}%</div>
+        </div>`;
+      }).join('');
+
+      inner.innerHTML += `
+        <div class="piano-row">
+          <div class="piano-label">${instrument}</div>
+          <div class="piano-track">${blocks}</div>
+        </div>`;
+    });
+
+    const ticks = times.map((t, i) => {
+      const label = i % 10 === 0 ? formatTime(t) : '';
+      return `<div class="piano-tick">${label}</div>`;
+    }).join('');
+
+    inner.innerHTML += `
+      <div class="piano-axis">
+        <div></div>
+        <div class="piano-ticks">${ticks}</div>
+      </div>`;
+
+    wrapper.style.display = 'block';
+  }
+
+  function renderResults(data, filename) {
+    processSec.style.display = 'none';
+    resultsSec.style.display = 'block';
+
+    document.getElementById('song-name-display').textContent = filename;
+
+    const container = document.getElementById('stems-container');
+    container.innerHTML = '';
+
+    const results = data.results || {};
+    const stemOrder = ['drums', 'bass', 'other', 'vocals'];
+
+    stemOrder.forEach((stemName, idx) => {
+      if (!results[stemName]) return;
+      const stemData = results[stemName];
+      const colors = STEM_COLORS[stemName] || { dot: 'dot-other', fill: 'fill-other', hex: '#888' };
+      const section = document.createElement('div');
+      section.className = 'stem-section open';
+      section.style.animationDelay = `${idx * 0.1}s`;
+
+      if (stemName === 'vocals') {
+        section.innerHTML = `
+          <div class="stem-header" onclick="toggleStem(this.parentElement)">
+            <div class="stem-label">
+              <div class="stem-dot ${colors.dot}"></div>
+              <div class="stem-name">vocals</div>
+            </div>
+            <div style="font-size:12px;color:var(--muted);font-family:var(--font-mono)">isolated · skipped</div>
+          </div>
+          <div class="stem-body">
+            <div class="vocals-note">Vocal track isolated and removed.</div>
+          </div>`;
+        container.appendChild(section);
+        return;
+      }
+
+      const summary = stemData.summary || [];
+      const timeline = stemData.timeline || [];
+      const topLabel = summary.length > 0
+        ? `${summary[0].instrument} · ${summary[0].presence_pct}%`
+        : 'no data';
+
+      section.innerHTML = `
+        <div class="stem-header" onclick="toggleStem(this.parentElement)">
+          <div class="stem-label">
+            <div class="stem-dot ${colors.dot}"></div>
+            <div class="stem-name">${stemName} stem</div>
+          </div>
+          <div style="display:flex;align-items:center;gap:12px">
+            <div class="stem-top">${topLabel}</div>
+            <div class="chevron">▾</div>
+          </div>
+        </div>
+        <div class="stem-body">
+          ${renderSummaryBars(summary, colors.fill)}
+          ${timeline.length > 0 ? renderTimeline(timeline) : ''}
+        </div>`;
+
+      container.appendChild(section);
+
+      requestAnimationFrame(() => {
+        section.querySelectorAll('.bar-fill').forEach(bar => {
+          setTimeout(() => { bar.style.width = bar.dataset.pct + '%'; }, 200);
+        });
+      });
+    });
+
+    renderUnifiedTimeline(results);
+  }
+</script>
+</body>
+</html>
